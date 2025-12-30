@@ -1,0 +1,391 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>時光索引手帳 - 視覺美化版</title>
+    <style>
+        :root { --accent: #ff7e5f; --bg: #f0f2f5; --sidebar: #ffffff; --text-main: #2d3436; }
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background: var(--bg); margin: 0; display: flex; height: 100vh; color: var(--text-main); }
+        .sidebar { width: 280px; background: var(--sidebar); border-right: 1px solid #e0e0e0; padding: 25px 15px; overflow-y: auto; flex-shrink: 0; display: flex; flex-direction: column; }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-thumb { background: #ddd; border-radius: 10px; }
+        .nav-section-title { font-size: 0.8rem; font-weight: 800; color: #b2bec3; text-transform: uppercase; letter-spacing: 1px; margin: 25px 0 12px 10px; }
+        .member-card { background: #f8f9fa; border-radius: 12px; padding: 12px; margin-bottom: 10px; transition: 0.2s; border: 1px solid transparent; }
+        .member-card:hover { border-color: #eee; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .member-row { display: flex; align-items: center; gap: 10px; }
+        .member-avatar { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; flex-shrink: 0; transition: 0.3s; }
+        .member-name { flex-grow: 1; font-weight: 600; font-size: 14px; color: #2d3436; cursor: default; }
+        .member-checkbox { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+        .btn-settings { background: none; border: none; color: #b2bec3; cursor: pointer; padding: 5px; border-radius: 5px; transition: 0.2s; display: flex; align-items: center; }
+        .btn-settings:hover { color: var(--accent); background: #fff5f2; }
+        .edit-panel { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #ddd; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        .edit-label { font-size: 11px; color: #636e72; margin-bottom: 4px; display: block; font-weight: bold; }
+        .color-picker-wrapper { display: flex; align-items: center; gap: 10px; background: white; padding: 5px 10px; border-radius: 8px; border: 1px solid #eee; }
+        input[type="color"] { border: none; width: 25px; height: 25px; cursor: pointer; background: none; padding: 0; }
+        
+        /* 時光路徑 CSS */
+        .year-group { margin-bottom: 8px; }
+        .year-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f8f9fa; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 14px; }
+        .month-list { padding-left: 10px; overflow: hidden; transition: max-height 0.3s ease; }
+        .month-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; cursor: pointer; transition: 0.2s; border: 1px solid transparent; font-size: 13px; }
+        .month-item:hover { background: #f1f3f5; color: var(--accent); }
+        .month-item.active { background: #fff5f2; color: var(--accent); font-weight: 800; border-color: rgba(255,126,95,0.1); }
+        .footprint-dots { display: flex; gap: 3px; }
+        .mini-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 40px 20px; scroll-behavior: smooth; position: relative; }
+        .container { max-width: 800px; margin: auto; }
+        .write-trigger-box { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 18px 25px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 30px; cursor: pointer; transition: 0.3s; }
+        .editor-wrapper { overflow: hidden; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.1); }
+        .editor-collapsed { max-height: 0; opacity: 0; margin-bottom: 0; }
+        .editor-expanded { max-height: 1200px; opacity: 1; margin-bottom: 40px; }
+        .editor { background: #fff; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); border-top: 5px solid var(--accent); position: relative; }
+        .editor-row { display: flex; gap: 15px; margin-bottom: 12px; }
+        input, textarea, select { width: 100%; margin-bottom: 12px; padding: 12px; border: 1px solid #e9ecef; border-radius: 10px; font-size: 15px; outline: none; background: #f8f9fa; box-sizing: border-box; transition: 0.2s; }
+        .upload-zone { border: 2px dashed #eee; padding: 25px; text-align: center; border-radius: 12px; cursor: pointer; transition: 0.3s; background: #fdfdfd; }
+        .upload-zone.dragover { border: 2px solid var(--accent); background: #fffaf9; transform: scale(1.01); }
+        .preview-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; justify-content: center; }
+        .preview-card { position: relative; width: 60px; height: 60px; }
+        .preview-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+        .calendar-section { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 30px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+        .cal-day { height: 80px; border: 1px solid #f1f3f5; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; }
+        .cal-day:hover { background: #f8f9fa; border-color: var(--accent); }
+        .cal-day.active { border: 2px solid var(--accent); background: #fffaf9; font-weight: bold; }
+        .dot { width: 6px; height: 6px; border-radius: 50%; margin: 1px; }
+        .memory-item { background: white; padding: 25px; border-radius: 20px; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.04); border-left: 6px solid #eee; position: relative; }
+        .image-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 15px; }
+        .image-gallery img { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; cursor: pointer; }
+        .btn-save { background: var(--accent); color: white; border: none; padding: 15px; border-radius: 12px; cursor: pointer; font-weight: bold; width: 100%; font-size: 16px; margin-top: 5px; }
+
+        .bottom-nav { display: flex; justify-content: space-between; align-items: center; padding: 20px; background: white; border-radius: 16px; margin: 20px 0 60px 0; box-shadow: 0 4px 15px rgba(0,0,0,0.04); }
+        .bnav-btn { background: #f8f9fa; border: 1px solid #eee; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--text-main); transition: 0.2s; }
+        .bnav-btn:hover { border-color: var(--accent); color: var(--accent); }
+        .bnav-current { font-weight: bold; font-size: 14px; color: #636e72; }
+
+        .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; justify-content: center; align-items: center; flex-direction: column; }
+        .lightbox-arrow { background: none; border: none; color: rgba(255,255,255,0.4); font-size: 60px; font-weight: 100; padding: 20px; cursor: pointer; transition: 0.3s; pointer-events: auto; }
+        
+        #view-modal { z-index: 9000; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+        .modal-container { 
+            background: white; width: 90%; max-width: 600px; padding: 30px; border-radius: 25px; 
+            max-height: 85vh; overflow-y: auto; position: relative; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+            animation: modalPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); 
+        }
+
+        @keyframes modalPop {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-nav-btn { background: #f8f9fa; border: 1px solid #eee; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .modal-nav-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+        .modal-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .modal-header-wrapper { display: flex; align-items: center; gap: 10px; }
+        .date-main { font-size: 1.25rem; font-weight: 800; color: #2d3436; }
+        .date-sub { font-size: 0.9rem; color: #b2bec3; font-weight: 400; }
+        .count-pill { 
+            background: #fff5f2; color: var(--accent); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 100px; border: 1px solid rgba(255,126,95,0.2); margin-left: 5px;
+        }
+
+        .floating-actions { position: fixed; bottom: 30px; right: 40px; display: flex; flex-direction: column; gap: 15px; z-index: 2000; transition: opacity 0.3s, transform 0.3s; opacity: 0; pointer-events: none; }
+        .floating-actions.show { opacity: 1; pointer-events: auto; }
+        .float-btn { width: 50px; height: 50px; border-radius: 50%; background: white; box-shadow: 0 4px 15px rgba(0,0,0,0.15); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .float-btn.btn-write { background: var(--accent); color: white; }
+
+        /* 修正匯出選單樣式 */
+        .export-group { position: relative; margin-top: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .export-options-menu { 
+            display: none; position: absolute; bottom: 100%; left: 10px; right: 10px; 
+            background: white; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.15); 
+            border: 1px solid #eee; z-index: 100; margin-bottom: 8px; overflow: hidden;
+        }
+        .export-item { padding: 12px; font-size: 12px; cursor: pointer; transition: 0.2s; border-bottom: 1px solid #f8f9fa; }
+        .export-item:hover { background: #fff5f2; color: var(--accent); }
+    </style>
+</head>
+<body onkeydown="handleGlobalKey(event)">
+
+<div class="sidebar">
+    <div style="padding: 0 10px;"><h2 style="font-size: 1.4rem; margin-bottom: 5px; color: var(--accent);">Time Index</h2></div>
+    <div class="nav-section-title">👥 成員與篩選</div>
+    <div id="member-filter"></div>
+    <div style="padding: 10px;">
+        <div style="display: flex; gap: 5px;">
+            <input type="text" id="new-member-name" placeholder="新增成員..." style="font-size: 12px; padding: 8px; margin-bottom: 0;">
+            <button onclick="addNewMember()" style="background:#2d3436; color:white; border:none; border-radius:8px; padding:0 12px; cursor:pointer;">+</button>
+        </div>
+    </div>
+    <div class="nav-section-title">📅 時光路徑</div>
+    <div id="sidebar-tree" style="flex-grow: 1;"></div>
+    
+    <div class="export-group">
+        <div id="export-options" class="export-options-menu">
+            <div class="export-item" onclick="handleExport('combined')">📦 合併為一個檔案</div>
+            <div class="export-item" onclick="handleExport('separate')">👤 按成員分開匯出</div>
+        </div>
+        <button onclick="toggleExportMenu(event)" style="padding: 10px; border-radius: 10px; border: 1px solid var(--accent); background: white; color: var(--accent); cursor: pointer; font-size: 12px; font-weight: bold;">📤 匯出紀錄</button>
+        <button onclick="document.getElementById('import-file').click()" style="padding: 10px; border-radius: 10px; border: 1px solid #ddd; background: #f8f9fa; cursor: pointer; font-size: 12px; color: #636e72;">📥 匯入紀錄</button>
+        <input type="file" id="import-file" style="display:none" onchange="importData(event)">
+    </div>
+</div>
+
+<div class="main-content" id="scroll-container">
+    <div class="container">
+        <div id="write-trigger" class="write-trigger-box" onclick="toggleEditor(true)">
+            <span style="font-weight: 500; color: #b2bec3;">今天想留下的回憶？</span>
+            <div style="background: var(--accent); color: white; width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">✎</div>
+        </div>
+
+        <div id="editor-wrapper" class="editor-wrapper editor-collapsed">
+            <div class="editor" id="editor-anchor">
+                <button onclick="toggleEditor(false)" style="position:absolute; top:20px; right:20px; border:none; background:none; font-size:24px; cursor:pointer; color:#b2bec3;">&times;</button>
+                <h3 id="edit-mode-title" style="margin: 0 0 20px 0;">寫下此刻</h3>
+                <div class="editor-row">
+                    <div style="flex:1"><input type="date" id="input-date" onchange="syncEditorDateToCalendar(this.value)"></div>
+                    <div style="flex:1"><select id="input-author"></select></div>
+                </div>
+                <input type="text" id="input-title" placeholder="標題">
+                <textarea id="input-content" placeholder="內容..." style="height: 120px;"></textarea>
+                <div class="upload-zone" id="drop-zone" onclick="document.getElementById('input-image').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+                    <span style="font-size:14px; color:#b2bec3;">📸 拖放或點擊上傳照片 <span id="img-count-badge">0/10</span></span>
+                    <input type="file" id="input-image" accept="image/*" multiple onchange="handleFileSelect(event)" style="display:none">
+                    <div id="preview-list" class="preview-grid"></div>
+                </div>
+                <button class="btn-save" onclick="handleSave()">儲存這段時光</button>
+                <button id="cancel-edit-btn" onclick="cancelEdit()" style="display:none; margin-top:10px; background:#f0f0f0; border:none; padding:12px; width:100%; border-radius:12px; cursor:pointer; color:#666;">取消修改</button>
+            </div>
+        </div>
+
+        <div class="calendar-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <button onclick="changeMonth(-1)" style="border:none; background:none; cursor:pointer; font-size:18px;">❮</button>
+                <div id="cal-header" style="font-weight:800; font-size:1.2rem;"></div>
+                <button onclick="changeMonth(1)" style="border:none; background:none; cursor:pointer; font-size:18px;">❯</button>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+        </div>
+
+        <div id="monthly-list"></div>
+
+        <div class="bottom-nav">
+            <button class="bnav-btn" onclick="changeMonth(-1)">❮ 上一月</button>
+            <div class="bnav-current" id="bnav-display">2024 年 1 月</div>
+            <button class="bnav-btn" onclick="changeMonth(1)">下一月 ❯</button>
+        </div>
+    </div>
+</div>
+
+<div id="float-ctrl" class="floating-actions">
+    <button class="float-btn" onclick="scrollToTop()">↑</button>
+    <button class="float-btn btn-write" onclick="quickWrite()">＋</button>
+</div>
+
+<div id="lightbox" class="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" style="max-width: 90%; max-height: 85%; object-fit: contain;" onclick="event.stopPropagation()">
+    <div style="position:absolute; width:100%; top:50%; transform:translateY(-50%); display:flex; justify-content:space-between; padding:0 20px; box-sizing:border-box; pointer-events:none;">
+        <button class="lightbox-arrow" onclick="event.stopPropagation(); changeLightboxImg(-1)">‹</button>
+        <button class="lightbox-arrow" onclick="event.stopPropagation(); changeLightboxImg(1)">›</button>
+    </div>
+    <div id="lightbox-info" style="color:rgba(255,255,255,0.5); margin-top:20px; font-size:14px;"></div>
+</div>
+
+<div id="view-modal" class="lightbox" onclick="this.style.display='none'">
+    <div class="modal-container" onclick="event.stopPropagation()">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; position:sticky; top:-30px; background:white; z-index:10; padding:10px 0;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <button id="modal-prev-btn" class="modal-nav-btn" onclick="navigateEntry(-1)">❮</button>
+                <div id="modal-date-title"></div>
+                <button id="modal-next-btn" class="modal-nav-btn" onclick="navigateEntry(1)">❯</button>
+            </div>
+            <button onclick="document.getElementById('view-modal').style.display='none'" style="border:none; background:none; font-size:24px; cursor:pointer; color:#b2bec3;">&times;</button>
+        </div>
+        <div id="modal-body"></div>
+    </div>
+</div>
+
+<script>
+    let dbInstance, db = [], members = [{ id: 'm1', name: '我', color: '#ff7e5f' }], visibleMemberIds = new Set(), currentViewDate = new Date(), currentModalDate = "", editingId = null, selectedImages = [], currentAlbum = [], currentAlbumIdx = 0;
+    const DB_NAME = 'TimeIndexDB_V5', DB_VERSION = 1;
+
+    async function initDB() { return new Promise((resolve, reject) => { const request = indexedDB.open(DB_NAME, DB_VERSION); request.onupgradeneeded = (e) => { const idb = e.target.result; if (!idb.objectStoreNames.contains('entries')) idb.createObjectStore('entries', { keyPath: 'id' }); if (!idb.objectStoreNames.contains('settings')) idb.createObjectStore('settings', { keyPath: 'id' }); }; request.onsuccess = (e) => { dbInstance = e.target.result; resolve(); }; request.onerror = () => reject("資料庫開啟失敗"); }); }
+    async function loadData() { await initDB(); const transaction = dbInstance.transaction(['entries', 'settings'], 'readonly'); db = await new Promise(res => { transaction.objectStore('entries').getAll().onsuccess = (e) => res(e.target.result || []); }); const savedMembers = await new Promise(res => { transaction.objectStore('settings').get('members').onsuccess = (e) => res(e.target.result?.data || null); }); if (savedMembers) { members = savedMembers; } visibleMemberIds = new Set(members.map(m => m.id)); document.getElementById('input-date').valueAsDate = new Date(); renderAll(); }
+    async function syncToDB() { const transaction = dbInstance.transaction(['entries', 'settings'], 'readwrite'); transaction.objectStore('entries').clear(); db.forEach(item => transaction.objectStore('entries').add(item)); transaction.objectStore('settings').put({ id: 'members', data: members }); }
+    async function saveToLocal() { await syncToDB(); }
+
+    const scrollContainer = document.getElementById('scroll-container');
+    const floatCtrl = document.getElementById('float-ctrl');
+    scrollContainer.onscroll = () => { if (scrollContainer.scrollTop > 300) floatCtrl.classList.add('show'); else floatCtrl.classList.remove('show'); };
+    function scrollToTop() { scrollContainer.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function quickWrite() { scrollToTop(); toggleEditor(true); document.getElementById('input-title').focus(); }
+
+    function syncEditorDateToCalendar(dateVal) { if(!dateVal) return; currentViewDate = new Date(new Date(dateVal).getFullYear(), new Date(dateVal).getMonth(), 1); renderAll(); }
+    function selectAndViewDay(d) { document.getElementById('input-date').value = d; if (db.filter(i => i.date === d && visibleMemberIds.has(i.authorId)).length > 0) viewDay(d); else { toggleEditor(true); document.getElementById('input-title').focus(); } renderCalendar(); }
+    
+    function viewDay(d) { 
+        currentModalDate = d; 
+        const evs = db.filter(i => i.date === d && visibleMemberIds.has(i.authorId)); 
+        const dates = [...new Set(db.filter(i => visibleMemberIds.has(i.authorId)).map(i => i.date))].sort(); 
+        const idx = dates.indexOf(d); 
+        const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        const weekDayStr = weekDays[new Date(d).getDay()];
+
+        document.getElementById('modal-date-title').innerHTML = `
+            <div class="modal-header-wrapper">
+                <span class="date-main">${d.split('-').slice(1).join('/')}</span>
+                <span class="date-sub">(${weekDayStr})</span>
+                <span class="count-pill">${evs.length} 則</span>
+            </div>
+        `;
+
+        document.getElementById('modal-prev-btn').disabled = idx <= 0; 
+        document.getElementById('modal-next-btn').disabled = idx >= dates.length - 1; 
+        document.getElementById('modal-body').innerHTML = evs.map(i => renderMemoryCard(i)).join(''); 
+        document.getElementById('view-modal').style.display = 'flex'; 
+    }
+
+    function navigateEntry(dir) { 
+        const dates = [...new Set(db.filter(i => visibleMemberIds.has(i.authorId)).map(i => i.date))].sort(); 
+        const idx = dates.indexOf(currentModalDate) + dir; 
+        if (idx >= 0 && idx < dates.length) { 
+            const targetDateStr = dates[idx];
+            const targetDate = new Date(targetDateStr);
+            if(targetDate.getMonth() !== currentViewDate.getMonth() || targetDate.getFullYear() !== currentViewDate.getFullYear()) {
+                currentViewDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
+                renderAll();
+            }
+            viewDay(targetDateStr); 
+        } 
+    }
+
+    function handleGlobalKey(e) {
+        const lb = document.getElementById('lightbox'), vm = document.getElementById('view-modal');
+        if (lb.style.display === 'flex') {
+            if(e.key === "ArrowRight") changeLightboxImg(1);
+            if(e.key === "ArrowLeft") changeLightboxImg(-1);
+            if(e.key === "Escape") closeLightbox();
+        } else if (vm.style.display === 'flex') {
+            if(e.key === "ArrowRight") navigateEntry(1);
+            if(e.key === "ArrowLeft") navigateEntry(-1);
+            if(e.key === "Escape") vm.style.display = 'none';
+        }
+    }
+
+    function renderFilter() { document.getElementById('member-filter').innerHTML = members.map(m => `<div class="member-card"><div class="member-row"><input type="checkbox" class="member-checkbox" ${visibleMemberIds.has(m.id) ? 'checked' : ''} onchange="toggleMember('${m.id}')"><div class="member-avatar" style="background:${m.color}">${m.name[0]}</div><div class="member-name">${m.name}</div><button class="btn-settings" onclick="toggleEditPanel('${m.id}')">⚙️</button></div><div id="pop-${m.id}" class="edit-panel"><label class="edit-label">修改名稱</label><input type="text" value="${m.name}" onchange="updateMember('${m.id}', 'name', this.value)"><label class="edit-label">代表顏色</label><div class="color-picker-wrapper"><input type="color" value="${m.color}" onchange="updateMember('${m.id}', 'color', this.value)"><span>選取顏色</span></div>${m.name!=='我' ? `<button onclick="deleteMember('${m.id}')" style="margin-top:10px; width:100%; color:#ff7675; border:none; background:none; cursor:pointer;">移除成員</button>`:''}</div></div>`).join(''); document.getElementById('input-author').innerHTML = members.map(m => `<option value="${m.id}">${m.name}</option>`).join(''); }
+    
+    // 時光路徑渲染修正
+    function renderSidebar() { 
+        const tree = document.getElementById('sidebar-tree'); 
+        tree.innerHTML = ""; 
+        const curY = currentViewDate.getFullYear(), curM = currentViewDate.getMonth();
+        const years = [...new Set(db.filter(i=>visibleMemberIds.has(i.authorId)).map(i => new Date(i.date).getFullYear()))].sort((a,b) => b-a); 
+        
+        years.forEach(y => { 
+            const yDiv = document.createElement('div'); yDiv.className = 'year-group';
+            yDiv.innerHTML = `<div class="year-header" onclick="toggleYearList(this)"><span>${y} 年</span><span>▾</span></div><div class="month-list" style="display:${y===curY?'block':'none'}"></div>`;
+            const mList = yDiv.querySelector('.month-list');
+            for(let m=0; m<12; m++) {
+                const monthEntries = db.filter(i => { const d = new Date(i.date); return d.getFullYear() === y && d.getMonth() === m && visibleMemberIds.has(i.authorId); });
+                if(monthEntries.length > 0) {
+                    const mItem = document.createElement('div'); 
+                    mItem.className = `month-item ${ (y===curY && m===curM)?'active':'' }`;
+                    const dots = [...new Set(monthEntries.map(e=>e.authorId))].map(aid => `<div class="mini-dot" style="background:${members.find(mem=>mem.id===aid)?.color || '#ccc'}"></div>`).join('');
+                    mItem.innerHTML = `<span>${m+1} 月</span><div class="footprint-dots">${dots}</div>`;
+                    mItem.onclick = () => { currentViewDate = new Date(y, m, 1); renderAll(); };
+                    mList.appendChild(mItem);
+                }
+            }
+            if(mList.children.length > 0) tree.appendChild(yDiv);
+        });
+    }
+    function toggleYearList(el) { const list = el.nextElementSibling; list.style.display = list.style.display === 'none' ? 'block' : 'none'; }
+
+    function renderCalendar() { const year = currentViewDate.getFullYear(), month = currentViewDate.getMonth(); const curDate = document.getElementById('input-date').value; const displayTxt = `${year} 年 ${month + 1} 月`; document.getElementById('cal-header').innerText = displayTxt; document.getElementById('bnav-display').innerText = displayTxt; const grid = document.getElementById('calendar-grid'); grid.innerHTML = ['日','一','二','三','四','五','六'].map(d => `<div style="text-align:center;color:#b2bec3;font-size:11px;font-weight:bold;">${d}</div>`).join(''); const first = new Date(year, month, 1).getDay(), days = new Date(year, month + 1, 0).getDate(); for (let i = 0; i < first; i++) grid.innerHTML += `<div></div>`; for (let d = 1; d <= days; d++) { const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; const dots = db.filter(i => i.date === ds && visibleMemberIds.has(i.authorId)).map(ev => `<div class="dot" style="background:${members.find(m => m.id === ev.authorId)?.color || '#ccc'}"></div>`).join(''); grid.innerHTML += `<div class="cal-day ${curDate===ds?'active':''}" onclick="selectAndViewDay('${ds}')"><span>${d}</span><div style="display:flex; flex-wrap:wrap; justify-content:center;">${dots}</div></div>`; } }
+    function handleSave() { const date = document.getElementById('input-date').value, authorId = document.getElementById('input-author').value, title = document.getElementById('input-title').value.trim(), content = document.getElementById('input-content').value.trim(); if (!title || !content) return alert("請填寫內容"); if (editingId) { const idx = db.findIndex(i => i.id === editingId); db[idx] = { ...db[idx], date, authorId, title, content, images: selectedImages }; editingId = null; } else { db.push({ id: 'd'+Date.now(), date, authorId, title, content, images: selectedImages }); } saveToLocal(); cancelEdit(); renderAll(); toggleEditor(false); }
+    function renderAll() { renderFilter(); renderSidebar(); renderCalendar(); const y = currentViewDate.getFullYear(), m = currentViewDate.getMonth(); const evs = db.filter(i => { const d = new Date(i.date); return visibleMemberIds.has(i.authorId) && d.getFullYear() === y && d.getMonth() === m; }).sort((a,b) => new Date(a.date) - new Date(b.date)); document.getElementById('monthly-list').innerHTML = evs.length ? evs.map(i => renderMemoryCard(i)).join('') : '<div style="text-align:center; color:#b2bec3; padding:40px;">這個月還沒有回憶...</div>'; }
+    function toggleEditor(expand) { const w = document.getElementById('editor-wrapper'), t = document.getElementById('write-trigger'); if (expand) { w.className = 'editor-wrapper editor-expanded'; t.style.display = 'none'; } else { w.className = 'editor-wrapper editor-collapsed'; t.style.display = 'flex'; if(editingId) cancelEdit(); } }
+    function toggleEditPanel(id) { const p = document.getElementById(`pop-${id}`); p.style.display = (p.style.display==='none'?'block':'none'); }
+    function toggleMember(id) { if(visibleMemberIds.has(id)) visibleMemberIds.delete(id); else visibleMemberIds.add(id); renderAll(); }
+    function updateMember(id, f, v) { const m = members.find(i => i.id===id); if(m){m[f]=v; saveToLocal(); renderAll(); document.getElementById(`pop-${id}`).style.display='block';} }
+    function addNewMember() { const n = document.getElementById('new-member-name').value.trim(); if(!n) return; const id = 'm'+Date.now(); members.push({id, name:n, color:'#0984e3'}); visibleMemberIds.add(id); saveToLocal(); renderAll(); document.getElementById('new-member-name').value=""; }
+    function deleteMember(id) { if(confirm("移除成員？")){ db = db.filter(i=>i.authorId!==id); members = members.filter(m=>m.id!==id); visibleMemberIds.delete(id); saveToLocal(); renderAll(); } }
+    function changeMonth(s) { currentViewDate.setMonth(currentViewDate.getMonth()+s); renderAll(); scrollToTop(); }
+    function cancelEdit() { editingId = null; document.getElementById('input-title').value = ""; document.getElementById('input-content').value = ""; selectedImages = []; renderPreviews(); document.getElementById('cancel-edit-btn').style.display = 'none'; toggleEditor(false); }
+
+    /* 匯出邏輯修正 */
+    function toggleExportMenu(e) { e.stopPropagation(); const menu = document.getElementById('export-options'); menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; }
+    document.addEventListener('click', () => document.getElementById('export-options').style.display = 'none');
+    
+    async function handleExport(type) {
+        const filteredMembers = members.filter(m => visibleMemberIds.has(m.id));
+        if(type === 'combined') {
+            const data = { db: db.filter(i => visibleMemberIds.has(i.authorId)), members: filteredMembers };
+            downloadFile(data, "時光合併備份.json");
+        } else {
+            for(const m of filteredMembers) {
+                const data = { db: db.filter(i => i.authorId === m.id), members: [m] };
+                await new Promise(r => setTimeout(r, 200));
+                downloadFile(data, `時光備份_${m.name}.json`);
+            }
+        }
+    }
+    function downloadFile(data, name) { const blob = new Blob([JSON.stringify(data)], {type: "application/json"}); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+
+    function importData(e) { 
+        const r = new FileReader(); 
+        r.onload = async (ev) => { 
+            try { 
+                const data = JSON.parse(ev.target.result); 
+                // 修正匯入邏輯：自動對齊成員
+                data.members.forEach(newM => {
+                    if(!members.find(m => m.id === newM.id)) { members.push(newM); visibleMemberIds.add(newM.id); }
+                });
+                data.db.forEach(newE => {
+                    if(!db.find(e => e.id === newE.id)) db.push(newE);
+                });
+                await saveToLocal(); renderAll(); alert("匯入成功！");
+            } catch(err){alert("匯入失敗，格式不正確");} 
+        }; 
+        r.readAsText(e.target.files[0]); 
+    }
+
+    async function processFiles(fs) { for(const f of fs) { if(f.type.startsWith('image/') && selectedImages.length < 10) { selectedImages.push(await compressImage(f)); } } renderPreviews(); }
+    function handleFileSelect(e) { processFiles(e.target.files); e.target.value = ""; }
+    function handleDragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('dragover'); }
+    function handleDragLeave(e) { e.preventDefault(); document.getElementById('drop-zone').classList.remove('dragover'); }
+    function handleDrop(e) { e.preventDefault(); document.getElementById('drop-zone').classList.remove('dragover'); processFiles(e.dataTransfer.files); }
+    function renderPreviews() { document.getElementById('img-count-badge').innerText = `${selectedImages.length}/10`; document.getElementById('preview-list').innerHTML = selectedImages.map((s, idx) => `<div class="preview-card"><img src="${s}"><button onclick="event.stopPropagation(); selectedImages.splice(${idx},1); renderPreviews()" style="position:absolute; top:-5px; right:-5px; background:red; color:white; border:none; border-radius:50%; width:18px; height:18px; font-size:10px;">&times;</button></div>`).join(''); }
+    function compressImage(f) { return new Promise(res => { const r = new FileReader(); r.readAsDataURL(f); r.onload = ev => { const img = new Image(); img.src = ev.target.result; img.onload = () => { const cvs = document.createElement('canvas'); let w = img.width, h = img.height; if (w > 1000 || h > 1000) { if (w > h) { h *= 1000/w; w = 1000; } else { w *= 1000/h; h = 1000; } } cvs.width = w; cvs.height = h; cvs.getContext('2d').drawImage(img, 0, 0, w, h); res(cvs.toDataURL('image/jpeg', 0.7)); }; }; }); }
+    function editItem(id) { const i = db.find(item => item.id === id); editingId = id; document.getElementById('input-date').value = i.date; document.getElementById('input-author').value = i.authorId; document.getElementById('input-title').value = i.title; document.getElementById('input-content').value = i.content; selectedImages = [...(i.images || [])]; renderPreviews(); toggleEditor(true); document.getElementById('view-modal').style.display = 'none'; scrollToTop(); }
+    function deleteItem(id) { if(confirm("確定刪除？")){ db = db.filter(i => i.id !== id); saveToLocal(); renderAll(); document.getElementById('view-modal').style.display='none'; } }
+    
+    function renderMemoryCard(i) { 
+        const m = members.find(m => m.id === i.authorId) || { name: '?', color: '#ccc' }; 
+        const imgs = i.images || []; 
+        return `<div class="memory-item" style="border-left-color: ${m.color}">
+            <div style="display:flex; justify-content:space-between;">
+                <div><span style="font-size:11px; background:${m.color}; color:white; padding:2px 8px; border-radius:10px;">${m.name}</span><div style="font-size:12px; color:#b2bec3;">${i.date}</div></div>
+                <div style="gap:10px; display:flex;">
+                    <button onclick="editItem('${i.id}')" style="background:none; border:none; color:#b2bec3; cursor:pointer;">編輯</button>
+                    <button onclick="deleteItem('${i.id}')" style="background:none; border:none; color:#ff7675; cursor:pointer;">刪除</button>
+                </div>
+            </div>
+            <h3 style="margin:10px 0;">${i.title}</h3>
+            <p style="white-space:pre-wrap;">${i.content}</p>
+            ${imgs.length ? `<div class="image-gallery" style="margin-top:15px;">${imgs.map((img, idx) => `<img src="${img}" onclick='openLightbox(${JSON.stringify(imgs).replace(/"/g, "&quot;")}, ${idx})'>`).join('')}</div>` : ''}
+        </div>`; 
+    }
+
+    function openLightbox(imgList, idx) { currentAlbum = imgList; currentAlbumIdx = idx; updateLightboxContent(); document.getElementById('lightbox').style.display = 'flex'; }
+    function updateLightboxContent() { document.getElementById('lightbox-img').src = currentAlbum[currentAlbumIdx]; document.getElementById('lightbox-info').innerText = `${currentAlbumIdx + 1} / ${currentAlbum.length}`; }
+    function changeLightboxImg(s) { currentAlbumIdx = (currentAlbumIdx + s + currentAlbum.length) % currentAlbum.length; updateLightboxContent(); }
+    function closeLightbox() { document.getElementById('lightbox').style.display = 'none'; }
+
+    window.onload = loadData;
+</script>
+</body>
+</html>
